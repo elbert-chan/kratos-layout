@@ -1,30 +1,33 @@
-package biz
+package biz_test
 
 import (
 	"context"
 	"errors"
 	"io"
 	"log/slog"
-	"testing"
 
+	"github.com/go-kratos/kratos-layout/internal/biz"
 	"github.com/go-kratos/kratos-layout/internal/domain"
 
-	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/google/uuid"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 )
 
-// fakeTodoRepo is an in-memory domain.TodoRepo. Usecase tests use it to stay
-// independent of the storage boundary.
-type fakeTodoRepo struct {
+// stubTodoRepo is an in-memory domain.TodoRepo. Usecase specs stay independent
+// of the storage boundary through it.
+type stubTodoRepo struct {
 	order []uuid.UUID
 	todos map[uuid.UUID]*domain.Todo
 }
 
-func newFakeTodoRepo() *fakeTodoRepo {
-	return &fakeTodoRepo{todos: make(map[uuid.UUID]*domain.Todo)}
+func newStubTodoRepo() *stubTodoRepo {
+	return &stubTodoRepo{todos: make(map[uuid.UUID]*domain.Todo)}
 }
 
-func (r *fakeTodoRepo) FindByID(_ context.Context, id uuid.UUID) (*domain.Todo, error) {
+func (r *stubTodoRepo) FindByID(_ context.Context, id uuid.UUID) (*domain.Todo, error) {
 	todo, ok := r.todos[id]
 	if !ok || todo.Status == domain.TodoStatusDeleted {
 		return nil, domain.ErrTodoNotFound
@@ -32,7 +35,7 @@ func (r *fakeTodoRepo) FindByID(_ context.Context, id uuid.UUID) (*domain.Todo, 
 	return cloneTodo(todo), nil
 }
 
-func (r *fakeTodoRepo) ListTodos(_ context.Context, opts ...domain.ListOption) ([]*domain.Todo, error) {
+func (r *stubTodoRepo) ListTodos(_ context.Context, opts ...domain.ListOption) ([]*domain.Todo, error) {
 	options := domain.ApplyListOptions(opts...)
 	if options.Offset < 0 || options.Limit <= 0 {
 		return nil, domain.ErrTodoInvalidArgument
@@ -50,7 +53,7 @@ func (r *fakeTodoRepo) ListTodos(_ context.Context, opts ...domain.ListOption) (
 	return todos[options.Offset:end], nil
 }
 
-func (r *fakeTodoRepo) CreateTodo(_ context.Context, todo *domain.Todo) (*domain.Todo, error) {
+func (r *stubTodoRepo) CreateTodo(_ context.Context, todo *domain.Todo) (*domain.Todo, error) {
 	created := cloneTodo(todo)
 	created.ID = uuid.Must(uuid.NewV7())
 	created.Status = domain.TodoStatusActive
@@ -59,7 +62,7 @@ func (r *fakeTodoRepo) CreateTodo(_ context.Context, todo *domain.Todo) (*domain
 	return created, nil
 }
 
-func (r *fakeTodoRepo) UpdateTodo(_ context.Context, todo *domain.Todo) (*domain.Todo, error) {
+func (r *stubTodoRepo) UpdateTodo(_ context.Context, todo *domain.Todo) (*domain.Todo, error) {
 	current, ok := r.todos[todo.ID]
 	if !ok || current.Status == domain.TodoStatusDeleted {
 		return nil, domain.ErrTodoNotFound
@@ -71,7 +74,7 @@ func (r *fakeTodoRepo) UpdateTodo(_ context.Context, todo *domain.Todo) (*domain
 	return updated, nil
 }
 
-func (r *fakeTodoRepo) DeleteTodo(_ context.Context, id uuid.UUID) error {
+func (r *stubTodoRepo) DeleteTodo(_ context.Context, id uuid.UUID) error {
 	current, ok := r.todos[id]
 	if !ok || current.Status == domain.TodoStatusDeleted {
 		return domain.ErrTodoNotFound
@@ -80,131 +83,18 @@ func (r *fakeTodoRepo) DeleteTodo(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// fakeTodoRelay records the events the usecase publishes.
-type fakeTodoRelay struct {
+// stubTodoRelay records the events the usecase publishes.
+type stubTodoRelay struct {
 	events []*domain.TodoEvent
 	err    error
 }
 
-func (r *fakeTodoRelay) PublishTodoChanged(_ context.Context, event *domain.TodoEvent) error {
+func (r *stubTodoRelay) PublishTodoChanged(_ context.Context, event *domain.TodoEvent) error {
 	if r.err != nil {
 		return r.err
 	}
 	r.events = append(r.events, &domain.TodoEvent{Action: event.Action, Todo: cloneTodo(event.Todo)})
 	return nil
-}
-
-func newTestUsecase() (*TodoUsecase, *fakeTodoRepo, *fakeTodoRelay) {
-	repo := newFakeTodoRepo()
-	relay := &fakeTodoRelay{}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return NewTodoUsecase(repo, relay, logger), repo, relay
-}
-
-func TestTodoUsecaseCRUD(t *testing.T) {
-	ctx := context.Background()
-	uc, _, _ := newTestUsecase()
-
-	created, err := uc.CreateTodo(ctx, &domain.Todo{Title: "write tests", Content: "cover usecases"})
-	if err != nil {
-		t.Fatalf("CreateTodo() error = %v", err)
-	}
-	if created.ID == uuid.Nil {
-		t.Fatal("CreateTodo() did not assign an id")
-	}
-	if created.Status != domain.TodoStatusActive {
-		t.Fatalf("CreateTodo() status = %v, want active", created.Status)
-	}
-
-	got, err := uc.GetTodo(ctx, created.ID)
-	if err != nil {
-		t.Fatalf("GetTodo() error = %v", err)
-	}
-	if got.Title != "write tests" {
-		t.Fatalf("GetTodo() title = %q, want write tests", got.Title)
-	}
-
-	updated, err := uc.UpdateTodo(ctx, &domain.Todo{ID: created.ID, Title: "write more tests"})
-	if err != nil {
-		t.Fatalf("UpdateTodo() error = %v", err)
-	}
-	if updated.Title != "write more tests" {
-		t.Fatalf("UpdateTodo() title = %q, want write more tests", updated.Title)
-	}
-
-	if err := uc.DeleteTodo(ctx, created.ID); err != nil {
-		t.Fatalf("DeleteTodo() error = %v", err)
-	}
-	if _, err := uc.GetTodo(ctx, created.ID); !kratoserrors.IsNotFound(err) {
-		t.Fatalf("GetTodo() after delete error = %v, want not found", err)
-	}
-}
-
-func TestTodoUsecasePublishesEvents(t *testing.T) {
-	ctx := context.Background()
-	uc, _, relay := newTestUsecase()
-
-	created, err := uc.CreateTodo(ctx, &domain.Todo{Title: "emit events"})
-	if err != nil {
-		t.Fatalf("CreateTodo() error = %v", err)
-	}
-	if _, err := uc.UpdateTodo(ctx, &domain.Todo{ID: created.ID, Title: "emit more events"}); err != nil {
-		t.Fatalf("UpdateTodo() error = %v", err)
-	}
-	if err := uc.DeleteTodo(ctx, created.ID); err != nil {
-		t.Fatalf("DeleteTodo() error = %v", err)
-	}
-
-	want := []domain.TodoChangeAction{domain.TodoCreated, domain.TodoUpdated, domain.TodoDeleted}
-	if len(relay.events) != len(want) {
-		t.Fatalf("emitted %d events, want %d", len(relay.events), len(want))
-	}
-	for i, action := range want {
-		if relay.events[i].Action != action {
-			t.Fatalf("event %d action = %q, want %q", i, relay.events[i].Action, action)
-		}
-		if relay.events[i].Todo == nil || relay.events[i].Todo.ID != created.ID {
-			t.Fatalf("event %d todo = %+v, want the created todo", i, relay.events[i].Todo)
-		}
-	}
-}
-
-// A relay failure happens after the write committed, so it must be logged and
-// swallowed rather than turned into a failed request.
-func TestTodoUsecaseSwallowsRelayFailure(t *testing.T) {
-	ctx := context.Background()
-	uc, _, relay := newTestUsecase()
-	relay.err = errors.New("upstream down")
-
-	created, err := uc.CreateTodo(ctx, &domain.Todo{Title: "continues despite relay"})
-	if err != nil {
-		t.Fatalf("CreateTodo() error = %v, want the write to succeed", err)
-	}
-	if created.ID == uuid.Nil {
-		t.Fatal("CreateTodo() did not assign an id")
-	}
-}
-
-func TestTodoUsecaseValidation(t *testing.T) {
-	ctx := context.Background()
-	uc, _, _ := newTestUsecase()
-
-	if _, err := uc.CreateTodo(ctx, &domain.Todo{Title: "  "}); !kratoserrors.IsBadRequest(err) {
-		t.Fatalf("CreateTodo(blank title) error = %v, want bad request", err)
-	}
-	if _, err := uc.GetTodo(ctx, uuid.Nil); !kratoserrors.IsBadRequest(err) {
-		t.Fatalf("GetTodo(nil id) error = %v, want bad request", err)
-	}
-	if _, err := uc.UpdateTodo(ctx, &domain.Todo{Title: "no id"}); !kratoserrors.IsBadRequest(err) {
-		t.Fatalf("UpdateTodo(no id) error = %v, want bad request", err)
-	}
-	if err := uc.DeleteTodo(ctx, uuid.Nil); !kratoserrors.IsBadRequest(err) {
-		t.Fatalf("DeleteTodo(nil id) error = %v, want bad request", err)
-	}
-	missing := uuid.Must(uuid.NewV7())
-	if _, err := uc.GetTodo(ctx, missing); !kratoserrors.IsNotFound(err) {
-		t.Fatalf("GetTodo(missing) error = %v, want not found", err)
-	}
 }
 
 func cloneTodo(todo *domain.Todo) *domain.Todo {
@@ -214,3 +104,152 @@ func cloneTodo(todo *domain.Todo) *domain.Todo {
 	clone := *todo
 	return &clone
 }
+
+var _ = Describe("TodoUsecase", func() {
+	var (
+		ctx   context.Context
+		repo  *stubTodoRepo
+		relay *stubTodoRelay
+		uc    *biz.TodoUsecase
+	)
+
+	BeforeEach(func() {
+		// Setup
+		ctx = context.Background()
+		repo = newStubTodoRepo()
+		relay = &stubTodoRelay{}
+		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+		uc = biz.NewTodoUsecase(repo, relay, logger)
+	})
+
+	// create stores one todo and returns it; shared by the CRUD specs.
+	create := func() *domain.Todo {
+		created, err := uc.CreateTodo(ctx, &domain.Todo{Title: "write tests", Content: "cover usecases"})
+		Expect(err).ToNot(HaveOccurred())
+		return created
+	}
+
+	Describe("CRUD", func() {
+		It("assigns an id and active status on create", func() {
+			// Exercise
+			created := create()
+
+			// Verify
+			Expect(created.ID).ToNot(Equal(uuid.Nil))
+			Expect(created.Status).To(Equal(domain.TodoStatusActive))
+			Expect(created.Title).To(Equal("write tests"))
+		})
+
+		It("reads a stored todo", func() {
+			// Setup
+			created := create()
+
+			// Exercise
+			got, err := uc.GetTodo(ctx, created.ID)
+
+			// Verify
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Title).To(Equal("write tests"))
+			Expect(got.Content).To(Equal("cover usecases"))
+		})
+
+		It("updates mutable fields", func() {
+			// Setup
+			created := create()
+
+			// Exercise
+			updated, err := uc.UpdateTodo(ctx, &domain.Todo{ID: created.ID, Title: "write more tests"})
+
+			// Verify
+			Expect(err).ToNot(HaveOccurred())
+			Expect(updated.Title).To(Equal("write more tests"))
+		})
+
+		It("deletes and hides the record", func() {
+			// Setup
+			created := create()
+
+			// Exercise
+			err := uc.DeleteTodo(ctx, created.ID)
+
+			// Verify
+			Expect(err).ToNot(HaveOccurred())
+			_, err = uc.GetTodo(ctx, created.ID)
+			Expect(kratoserrors.IsNotFound(err)).To(BeTrue())
+		})
+	})
+
+	Describe("events", func() {
+		It("publishes created, updated and deleted once per write", func() {
+			// Setup
+			created, err := uc.CreateTodo(ctx, &domain.Todo{Title: "emit events"})
+			Expect(err).ToNot(HaveOccurred())
+
+			// Exercise
+			_, err = uc.UpdateTodo(ctx, &domain.Todo{ID: created.ID, Title: "emit more events"})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(uc.DeleteTodo(ctx, created.ID)).To(Succeed())
+
+			// Verify
+			actions := make([]domain.TodoChangeAction, 0, len(relay.events))
+			for _, event := range relay.events {
+				actions = append(actions, event.Action)
+				Expect(event.Todo).ToNot(BeNil())
+				Expect(event.Todo.ID).To(Equal(created.ID))
+			}
+			Expect(actions).To(Equal([]domain.TodoChangeAction{
+				domain.TodoCreated, domain.TodoUpdated, domain.TodoDeleted,
+			}))
+		})
+
+		It("swallows a relay failure after the write committed", func() {
+			// Setup
+			relay.err = errors.New("upstream down")
+
+			// Exercise
+			created, err := uc.CreateTodo(ctx, &domain.Todo{Title: "continues despite relay"})
+
+			// Verify
+			Expect(err).ToNot(HaveOccurred())
+			Expect(created.ID).ToNot(Equal(uuid.Nil))
+		})
+	})
+
+	Describe("validation", func() {
+		missingID := func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
+
+		DescribeTable("maps bad input to typed errors",
+			func(op func() error, wantMatcher func(error) bool) {
+				// Exercise
+				err := op()
+
+				// Verify
+				Expect(wantMatcher(err)).To(BeTrue(), "error = %v", err)
+			},
+			Entry("create with a blank title",
+				func() error {
+					_, err := uc.CreateTodo(context.Background(), &domain.Todo{Title: "  "})
+					return err
+				}, kratoserrors.IsBadRequest),
+			Entry("get with a nil id",
+				func() error {
+					_, err := uc.GetTodo(context.Background(), uuid.Nil)
+					return err
+				}, kratoserrors.IsBadRequest),
+			Entry("update without an id",
+				func() error {
+					_, err := uc.UpdateTodo(context.Background(), &domain.Todo{Title: "no id"})
+					return err
+				}, kratoserrors.IsBadRequest),
+			Entry("delete with a nil id",
+				func() error {
+					return uc.DeleteTodo(context.Background(), uuid.Nil)
+				}, kratoserrors.IsBadRequest),
+			Entry("get a missing record",
+				func() error {
+					_, err := uc.GetTodo(context.Background(), missingID())
+					return err
+				}, kratoserrors.IsNotFound),
+		)
+	})
+})

@@ -1,58 +1,71 @@
-package domain
+package domain_test
 
 import (
 	"errors"
-	"testing"
+
+	"github.com/go-kratos/kratos-layout/internal/domain"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 
 	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 )
 
-func TestApplyListOptionsDefaults(t *testing.T) {
-	got := ApplyListOptions()
-	if got.Limit != DefaultListLimit {
-		t.Fatalf("ApplyListOptions() limit = %d, want %d", got.Limit, DefaultListLimit)
-	}
-	if got.Offset != 0 {
-		t.Fatalf("ApplyListOptions() offset = %d, want 0", got.Offset)
-	}
-}
+var _ = Describe("ListOptions", func() {
+	DescribeTable("ApplyListOptions",
+		func(opts []domain.ListOption, wantLimit, wantOffset int) {
+			// Exercise
+			got := domain.ApplyListOptions(opts...)
 
-func TestApplyListOptionsOverrides(t *testing.T) {
-	got := ApplyListOptions(ListLimit(5), ListOffset(10))
-	if got.Limit != 5 {
-		t.Fatalf("ApplyListOptions() limit = %d, want 5", got.Limit)
-	}
-	if got.Offset != 10 {
-		t.Fatalf("ApplyListOptions() offset = %d, want 10", got.Offset)
-	}
-}
+			// Verify
+			Expect(got.Limit).To(Equal(wantLimit))
+			Expect(got.Offset).To(Equal(wantOffset))
+		},
+		Entry("applies the default limit and zero offset", nil, domain.DefaultListLimit, 0),
+		Entry("keeps caller overrides",
+			[]domain.ListOption{domain.ListLimit(5), domain.ListOffset(10)}, 5, 10),
+	)
+})
 
-func TestTodoStatusMatchesAPIEnum(t *testing.T) {
+var _ = Describe("TodoStatus", func() {
 	// The status values are persisted as-is, so a drift from the api enum would
 	// silently corrupt stored rows. Pin the mapping here.
-	if int32(TodoStatusUnspecified) != 0 || int32(TodoStatusActive) != 1 || int32(TodoStatusDeleted) != 2 {
-		t.Fatalf("TodoStatus values drifted from the api enum")
-	}
-}
+	DescribeTable("matches the api enum",
+		func(status domain.TodoStatus, want int32) {
+			// Verify
+			Expect(int32(status)).To(Equal(want))
+		},
+		Entry("unspecified", domain.TodoStatusUnspecified, int32(0)),
+		Entry("active", domain.TodoStatusActive, int32(1)),
+		Entry("deleted", domain.TodoStatusDeleted, int32(2)),
+	)
+})
 
-func TestInvalidListArgumentIsBadRequest(t *testing.T) {
-	cause := errors.New(`undeclared reference to 'nope'`)
-	err := InvalidListArgument(cause)
+var _ = Describe("InvalidListArgument", func() {
+	var (
+		cause   error
+		wrapped error
+	)
 
-	if !kratoserrors.IsBadRequest(err) {
-		t.Fatalf("InvalidListArgument() = %v, want a bad request", err)
-	}
-	// The parser detail must survive so clients can tell what was wrong.
-	if got := err.Error(); got == "" || got == domainReason() {
-		t.Fatalf("InvalidListArgument() message = %q, want the parser detail", got)
-	}
-	if !errors.Is(err, cause) {
-		t.Fatal("InvalidListArgument() lost the cause")
-	}
-	// The shared typed error must not be mutated by wrapping.
-	if ErrTodoInvalidArgument.Error() == err.Error() {
-		t.Fatal("InvalidListArgument() mutated the shared typed error")
-	}
-}
+	BeforeEach(func() {
+		// Setup
+		cause = errors.New(`undeclared reference to 'nope'`)
+		wrapped = domain.InvalidListArgument(cause)
+	})
 
-func domainReason() string { return ErrTodoInvalidArgument.Error() }
+	It("surfaces a parser failure as a bad request", func() {
+		// Verify
+		Expect(kratoserrors.IsBadRequest(wrapped)).To(BeTrue())
+	})
+
+	It("keeps the parser detail in the message", func() {
+		// Verify
+		Expect(wrapped.Error()).To(ContainSubstring(cause.Error()))
+		Expect(wrapped.Error()).ToNot(Equal(domain.ErrTodoInvalidArgument.Error()))
+	})
+
+	It("preserves the cause", func() {
+		// Verify
+		Expect(errors.Is(wrapped, cause)).To(BeTrue())
+	})
+})
