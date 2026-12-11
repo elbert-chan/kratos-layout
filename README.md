@@ -5,27 +5,10 @@ go-kratos v3 微服务项目模板：官方 [`kratos-layout`](https://github.com
 
 ## 架构
 
-```mermaid
-%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 42, "rankSpacing": 48}}}%%
-flowchart LR
-    CLIENT([client]):::ext -->|HTTP / gRPC| SERVER(["server<br/>HTTP · gRPC"]):::transport --> SERVICE(["service<br/>DTO ↔ DO"]):::transport --> BIZ(["biz<br/>usecase"]):::core
-    BIZ --> DATA(["data<br/>Repo 实现"]):::infra
-    DATA --> DB[("数据库")]:::ext
-    DATA --> CACHE[("缓存")]:::ext
-    DATA --> MQ[("消息队列")]:::ext
-    BIZ --> FACADE(["facade<br/>Relay 实现"]):::infra --> THIRD[("第三方服务")]:::ext
-    DATA -.->|实现| DOMAIN{{"domain<br/>DO · Repo · Relay"}}:::contract
-    FACADE -.->|实现| DOMAIN
-
-    classDef transport fill:#eef2ff,stroke:#6366f1,stroke-width:1.5px,color:#312e81
-    classDef core fill:#f5f3ff,stroke:#8b5cf6,stroke-width:1.5px,color:#4c1d95
-    classDef contract fill:#fff1f2,stroke:#fb7185,stroke-width:1.5px,color:#881337
-    classDef infra fill:#ecfdf5,stroke:#34d399,stroke-width:1.5px,color:#065e46
-    classDef ext fill:#f8fafc,stroke:#cbd5e1,stroke-width:1.5px,color:#334155
-```
+![架构图](docs/architecture.png)
 
 实线调用、虚线实现：`biz` 只依赖 `domain` 声明的接口，`data` / `facade` 分别实现它。
-PlantUML 版：[`docs/architecture.puml`](./docs/architecture.puml)。
+源文件：[`docs/architecture.puml`](./docs/architecture.puml)。
 
 ## 快速开始
 
