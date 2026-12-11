@@ -18,10 +18,11 @@ go-kratos v3 微服务项目模板：官方 [`kratos-layout`](https://github.com
 kratos new myapp --repo-url="https://github.com/elbert-chan/kratos-layout.git"
 cd myapp
 
-# 改模块路径：go.mod、proto 的 go_package、Go import
+# 改模块路径：go.mod、proto 的 go_package、手写 Go 的 import。
+# 生成物（*.pb.go、wire_gen.go）不要手改，交给 make all 重新生成。
 go mod edit -module github.com/your-org/myapp
-grep -rl "github.com/go-kratos/kratos-layout" --include="*.go" --include="*.proto" . \
-  | xargs sed -i '' 's#github.com/go-kratos/kratos-layout#github.com/your-org/myapp#g'
+find . -type f \( -name '*.go' -o -name '*.proto' \) ! -name '*.pb.go' ! -name 'wire_gen.go' \
+  -exec perl -pi -e 's#github\.com/go-kratos/kratos-layout#github.com/your-org/myapp#g' {} +
 
 make init && make all && go test ./...
 ```
