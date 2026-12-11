@@ -1,0 +1,55 @@
+' Kratos v3 layout — architecture.
+' Render: plantuml -tpng architecture.puml  /  plantuml -tsvg architecture.puml
+@startuml layout
+!pragma layout smetana
+top to bottom direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam dpi 160
+skinparam defaultFontName "PingFang SC"
+skinparam defaultFontSize 13
+skinparam ArrowColor #64748B
+skinparam ArrowFontColor #475569
+skinparam componentBorderColor #CBD5E1
+skinparam packageBorderColor #94A3B8
+skinparam packageFontColor #334155
+skinparam nodesep 26
+skinparam ranksep 30
+
+actor "client" as client #F8FAFC
+
+package "传输层" {
+  component "internal/server\nHTTP · gRPC" as server #EEF2FF
+  component "internal/service\nDTO ↔ DO" as service #EEF2FF
+  component "api/todo/v1\nproto → DTO" as api #EEF2FF
+}
+
+package "领域层" {
+  component "internal/biz\nusecase" as biz #F5F3FF
+}
+
+package "契约 internal/domain" {
+  component "TodoRepo" <<interface>> as repo #FFF1F2
+  component "TodoRelay" <<interface>> as relay #FFF1F2
+  component "Todo (DO)\ntyped error · ListOption" as doc #FAF5FF
+}
+
+package "适配层" {
+  component "internal/data\nRepo 实现（内存 map）" as data #ECFDF5
+  component "internal/facade\nRelay 实现（webhook）" as facade #ECFDF5
+}
+
+database "内存 map（示例）" as store #F8FAFC
+cloud "第三方服务" as third #F8FAFC
+
+client --> server
+server --> service
+service --> api
+service --> biz
+biz .down.> repo : uses
+biz .down.> relay : uses
+data .up.|> repo : implements
+facade .up.|> relay : implements
+data --> store
+facade --> third
+@enduml

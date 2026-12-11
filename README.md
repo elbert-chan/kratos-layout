@@ -28,6 +28,9 @@ flowchart LR
 实线是调用，虚线是实现。`biz` 只 import `domain`，调 `data`/`facade` 时也只用 `domain` 的类型；
 接口在 `domain` 声明、在 `data`/`facade` 实现，由 `cmd` 的 wire 注入——依赖方向与调用方向相反。
 
+同一张图的 PlantUML 版：[`docs/architecture.puml`](./docs/architecture.puml)，渲染结果见
+[`docs/architecture.png`](./docs/architecture.png)（`plantuml -tpng docs/architecture.puml` 可重新生成）。
+
 ### 分层
 
 | 层        | 拥有                                               | 边界上流动的 | 只 import                         |
@@ -108,6 +111,7 @@ db / redis / kafka 都只是 `Repo` 的实现，落在哪种存储上不改变�
 │   ├── facade/               Relay 实现（第三方 HTTP/gRPC）
 │   ├── service/              DTO ↔ DO，AIP 参数解析
 │   └── server/               HTTP / gRPC 装配
+├── docs/architecture.puml    架构图（PlantUML 源文件 + 渲染图）
 ├── buf.yaml / buf.lock       proto 依赖与锁
 ├── buf.gen*.yaml             生成模板
 ├── openapi.yaml              生成物
