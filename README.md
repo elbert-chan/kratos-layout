@@ -13,7 +13,7 @@ V3 版本 + 本项目长期使用的 `domain` / `facade` 分层（已从占位�
 %%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 42, "rankSpacing": 48}}}%%
 flowchart LR
     CLIENT([client]):::ext -->|HTTP / gRPC| SERVER(["server<br/>HTTP · gRPC"]):::transport --> SERVICE(["service<br/>DTO ↔ DO"]):::transport --> BIZ(["biz<br/>usecase"]):::core
-    BIZ --> DATA(["data<br/>Repo 实现"]):::infra --> STORE[("内存 map（示例）")]:::ext
+    BIZ --> DATA(["data<br/>Repo 实现"]):::infra --> STORE[("存储")]:::ext
     BIZ --> FACADE(["facade<br/>Relay 实现"]):::infra --> THIRD[("第三方服务")]:::ext
     DATA -.->|实现| DOMAIN{{"domain<br/>DO · Repo · Relay"}}:::contract
     FACADE -.->|实现| DOMAIN
