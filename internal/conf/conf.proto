@@ -7,7 +7,7 @@ import "google/protobuf/duration.proto";
 
 message Bootstrap {
   Server server = 1;
-  Data data = 2;
+  Endpoint endpoint = 2;
 }
 
 message Server {
@@ -25,17 +25,14 @@ message Server {
   GRPC grpc = 2;
 }
 
-message Data {
-  message Database {
-    string driver = 1;
-    string source = 2;
+// Endpoint lists outbound third-party services. The facade layer reads these;
+// nothing in biz, service, or data does.
+message Endpoint {
+  message Webhook {
+    // Leave empty to disable the outbound webhook and fall back to a no-op
+    // relay, which is the default in local development and tests.
+    string addr = 1;
+    google.protobuf.Duration timeout = 2;
   }
-  message Redis {
-    string network = 1;
-    string addr = 2;
-    google.protobuf.Duration read_timeout = 3;
-    google.protobuf.Duration write_timeout = 4;
-  }
-  Database database = 1;
-  Redis redis = 2;
+  Webhook webhook = 1;
 }
