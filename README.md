@@ -13,7 +13,10 @@ V3 版本 + 本项目长期使用的 `domain` / `facade` 分层（已从占位�
 %%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 42, "rankSpacing": 48}}}%%
 flowchart LR
     CLIENT([client]):::ext -->|HTTP / gRPC| SERVER(["server<br/>HTTP · gRPC"]):::transport --> SERVICE(["service<br/>DTO ↔ DO"]):::transport --> BIZ(["biz<br/>usecase"]):::core
-    BIZ --> DATA(["data<br/>Repo 实现"]):::infra --> STORE[("存储")]:::ext
+    BIZ --> DATA(["data<br/>Repo 实现"]):::infra
+    DATA --> DB[("数据库")]:::ext
+    DATA --> CACHE[("缓存")]:::ext
+    DATA --> MQ[("消息队列")]:::ext
     BIZ --> FACADE(["facade<br/>Relay 实现"]):::infra --> THIRD[("第三方服务")]:::ext
     DATA -.->|实现| DOMAIN{{"domain<br/>DO · Repo · Relay"}}:::contract
     FACADE -.->|实现| DOMAIN
@@ -56,8 +59,8 @@ flowchart LR
 
 ### 适配器
 
-db / redis / kafka 都只是 `Repo` 的实现，落在哪种存储上不改变上层；示例用内存 map，
-接真实存储只改 `data`：
+数据库、缓存、消息队列都只是 `Repo` 的实现，落在哪种基础设施上不改变上层；缓存通常做装饰器，
+示例用内存 map，接真实存储只改 `data`：
 
 | 实现                           | 接口               | 连到                                       |
 |--------------------------------|--------------------|--------------------------------------------|

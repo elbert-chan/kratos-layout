@@ -45,12 +45,13 @@ buf.yaml / buf.lock       Proto workspace config; deps pinned by buf.lock.
 adapter never changes the interface: the sample repo is an in-memory map, and
 SQL, Redis, or Kafka would each be another `<R>Repo`.
 
-| Interface         | Layer  | Adapter           | Talks to                              |
-|-------------------|--------|-------------------|---------------------------------------|
-| `domain.<R>Repo`  | data   | `mem<R>Repo`      | in-memory map; the sample store       |
-| `domain.<R>Repo`  | data   | `cached<R>Repo`   | Redis; wraps another Repo             |
-| `domain.<R>Repo`  | data   | `sql<R>Repo`      | a real store; client lives in `*Data` |
-| `domain.<R>Relay` | facade | `webhook<R>Relay` | third-party HTTP                      |
+| Interface         | Layer  | Adapter           | Talks to                                |
+|-------------------|--------|-------------------|-----------------------------------------|
+| `domain.<R>Repo`  | data   | `mem<R>Repo`      | in-memory sample store; needs no client |
+| `domain.<R>Repo`  | data   | `sql<R>Repo`      | database; client lives in `*Data`       |
+| `domain.<R>Repo`  | data   | `cached<R>Repo`   | cache; wraps another Repo               |
+| `domain.<R>Repo`  | data   | `mq<R>Repo`       | message queue                           |
+| `domain.<R>Relay` | facade | `webhook<R>Relay` | third-party HTTP                        |
 
 `<R>` stands for `<Resource>`. Any row may be absent — a resource without a cache
 has no `cached<R>Repo`. Adapters take `*Data` (a store) or `*conf.Endpoint` (a

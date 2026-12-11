@@ -1,4 +1,5 @@
 ' 架构图（通用版）：只描述分层与契约，不出现示例资源或存储实现。
+' data 的 Repo 实现可以落在数据库、缓存、消息队列上——都是同一个接口的不同实现。
 ' 渲染：plantuml -tpng arch.puml
 @startuml layout
 !pragma layout smetana
@@ -39,7 +40,9 @@ package "适配层" {
   component "facade\nRelay 实现" as facade #ECFDF5
 }
 
-database "存储" as store #F8FAFC
+database "数据库" as db #F8FAFC
+database "缓存" as cache #F8FAFC
+queue "消息队列" as mq #F8FAFC
 cloud "第三方服务" as third #F8FAFC
 
 client --> server
@@ -50,6 +53,8 @@ biz .down.> repo : uses
 biz .down.> relay : uses
 data .up.|> repo : implements
 facade .up.|> relay : implements
-data --> store
+data --> db
+data --> cache
+data --> mq
 facade --> third
 @enduml
