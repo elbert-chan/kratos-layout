@@ -8,7 +8,6 @@ go-kratos v3 微服务项目模板：官方 [`kratos-layout`](https://github.com
 ![架构图](docs/architecture.png)
 
 实线调用、虚线实现：`biz` 只依赖 `domain` 声明的接口，`data` / `facade` 分别实现它。
-源文件：[`docs/architecture.puml`](./docs/architecture.puml)。
 
 ## 快速开始
 
