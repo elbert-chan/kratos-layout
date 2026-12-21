@@ -4,6 +4,12 @@
 
 ![image](./kratos-core.png)
 
+## 文档
+
+- [应用类型与组合](docs/application-types.md)
+- 分层约定：[domain](internal/domain/README.md) / [facade](internal/facade/README.md) / [data](internal/data/README.md) / [biz](internal/biz/README.md) / [service](internal/service/README.md) / [server](internal/server/README.md)
+- 后台生命周期工具：[pkg/transport/worker](pkg/transport/worker/README.md)；`internal/server/task.go` 提供 task 角色入口，默认未启用
+
 ## Install Kratos
 ```
 go install github.com/go-kratos/kratos/cmd/kratos/v2@latest
@@ -52,4 +58,3 @@ docker build -t <your-docker-image-name> .
 # run
 docker run --rm -p 8000:8000 -p 9000:9000 -v </path/to/your/configs>:/data/conf <your-docker-image-name>
 ```
-
