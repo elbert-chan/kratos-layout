@@ -9,6 +9,13 @@ go-kratos v3 微服务项目模板：官方 [`kratos-layout`](https://github.com
 
 实线调用、虚线实现：`biz` 只依赖 `domain` 声明的接口，`data` / `facade` 分别实现它。
 
+## 应用类型与组合
+
+五类应用角色、新项目拆分和历史项目组合应用的约定集中见
+[docs/application-types.md](docs/application-types.md)。当前模板提供
+`internal/server/task.go` 作为 task 角色入口，`pkg/transport/worker` 作为后台循环的
+生命周期工具包；示例默认仍只启动 HTTP/gRPC。
+
 ## 快速开始
 
 需要 Go 1.27+、buf 1.76+。
@@ -53,6 +60,7 @@ make docker     # 构建镜像
 ## 与官方模板的差异
 
 - 多 `internal/domain`（DO、Repo/Relay 接口、typed error、ListOption）与 `internal/facade`（第三方调用）
+- `pkg/transport/worker`（后台循环生命周期工具包）与 `internal/server/task.go`（task 角色适配入口）
 - 示例资源 `Todo` 用内存仓储，接真实存储只改 `internal/data`
 - CI 增加 `buf lint` / `vet` / `-race`，Makefile 补 `lint` / `test` / `docker`
 

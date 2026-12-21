@@ -45,6 +45,8 @@ func newApp(logger *slog.Logger, gs *grpc.Server, hs *http.Server) *kratos.App {
 		kratos.Server(
 			gs,
 			hs,
+			// Wire-injected background servers (e.g. task) join gs and hs here.
+			// See docs/application-types.md.
 		),
 	)
 }
