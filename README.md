@@ -1,69 +1,145 @@
-# Kratos Project Layout (V3)
+# Kratos Project Template
 
-go-kratos v3 微服务项目模板：官方 [`kratos-layout`](https://github.com/go-kratos/kratos-layout) v3
-+ `internal/domain` / `internal/facade` 两层。分层约定见 [AGENTS.md](./AGENTS.md)。
+A project template for creating new Kratos services with HTTP and gRPC
+transports, protobuf-first APIs, Wire dependency injection, OpenAPI generation,
+and a small CRUD example.
 
-## 架构
+Use this repository as a starting point for a new service. The included sample
+resource is only reference code for API shape, layering, code generation, and
+testing. Replace it with your own domain model when creating a real project.
 
-![架构图](docs/architecture.png)
+Layering contract: [AGENTS.md](./AGENTS.md).
 
-实线调用、虚线实现：`biz` 只依赖 `domain` 声明的接口，`data` / `facade` 分别实现它。
+## Architecture
 
-## 应用类型与组合
+![Architecture](docs/architecture.png)
 
-五类应用角色、新项目拆分和历史项目组合应用的约定集中见
-[docs/application-types.md](docs/application-types.md)。当前模板提供
-`internal/server/task.go` 作为 task 角色入口，`pkg/transport/worker` 作为后台循环的
-生命周期工具包；示例默认仍只启动 HTTP/gRPC。
+Solid arrows are calls; dashed arrows are interface implementations: `biz`
+depends only on interfaces declared in `domain`, and `data` / `facade` implement
+them.
 
-## 快速开始
+## Create a New Project
 
-需要 Go 1.27+、buf 1.76+。
-
-```bash
-kratos new myapp --repo-url="https://github.com/elbert-chan/kratos-layout.git"
-cd myapp
-
-# 改模块路径：go.mod、proto 的 go_package、手写 Go 的 import。
-# 生成物（*.pb.go、wire_gen.go）不要手改，交给 make all 重新生成。
-go mod edit -module github.com/your-org/myapp
-find . -type f \( -name '*.go' -o -name '*.proto' \) ! -name '*.pb.go' ! -name 'wire_gen.go' \
-  -exec perl -pi -e 's#github\.com/go-kratos/kratos-layout#github.com/your-org/myapp#g' {} +
-
-make init && make all && go test ./...
-```
-
-运行（示例仓储在内存，不需要数据库）：
+1. Copy or generate a repository from this template.
+2. Update the Go module path:
 
 ```bash
-go run ./cmd/server -conf ./configs     # HTTP :8000 · gRPC :9000
+go mod edit -module github.com/your-org/your-service
 ```
 
-配置用 `${KEY:默认值}` 占位，`KRATOS_<KEY>` 环境变量覆盖。
-
-## 常用命令
+3. Replace existing import paths that reference this template module.
+4. Rename the command, service metadata, and sample API package to match your
+   service.
+5. Replace the sample CRUD resource with your own resource.
+6. Regenerate code and verify the project:
 
 ```bash
-make init       # 安装 buf / wire
-make api        # 生成 proto 与 openapi.yaml
-make config     # 生成 internal/conf
-make generate   # wire + go mod tidy
-make all        # 以上全部
-make lint       # buf lint
-make test       # go test -race ./...
-make build      # 编译到 bin/
-make docker     # 构建镜像
+make all
+go test ./...
 ```
 
-`*.pb.go`、`*_http.pb.go`、`wire_gen.go`、`openapi.yaml` 是生成物，勿手改。
+## What Is Included
 
-## 与官方模板的差异
+- Kratos HTTP and gRPC server setup.
+- Protobuf API definitions and generated Go code.
+- OpenAPI generation.
+- Wire-based dependency injection.
+- Layered `service`, `biz`, `domain`, `data`, and `facade` packages.
+- A lightweight in-memory repository for the sample resource.
+- Unit tests for the service layer.
+- Server-streaming and bidirectional-streaming examples.
+- Background worker lifecycle adapter (`pkg/transport/worker`) and task role entry (`internal/server/task.go`).
+- Application roles and composition guide (`docs/application-types.md`).
 
-- 多 `internal/domain`（DO、Repo/Relay 接口、typed error、ListOption）与 `internal/facade`（第三方调用）
-- `pkg/transport/worker`（后台循环生命周期工具包）与 `internal/server/task.go`（task 角色适配入口）
-- 示例资源 `Todo` 用内存仓储，接真实存储只改 `internal/data`
-- CI 增加 `buf lint` / `vet` / `-race`，Makefile 补 `lint` / `test` / `docker`
+## Project Layout
 
-## License
+```text
+api/                  Protobuf APIs and generated bindings
+cmd/                  Application entrypoints
+configs/              Local configuration
+docs/                 Architecture and application-role notes
+internal/conf/        Configuration protobuf
+internal/server/      HTTP and gRPC server construction; task adapter
+internal/service/     Transport-facing service methods
+internal/biz/         Usecases over domain objects and interfaces
+internal/domain/      Domain objects, repo/relay interfaces, typed errors
+internal/data/        Repository implementations
+internal/facade/      Third-party HTTP/gRPC relay implementations
+pkg/transport/worker/ Background worker lifecycle adapter
+third_party/          Protobuf dependencies
+openapi.yaml          Generated OpenAPI document
+```
 
-MIT
+## API Template Practices
+
+The sample CRUD API demonstrates common conventions for Kratos projects:
+
+- Resource-oriented methods: create, get, list, update, delete.
+- HTTP annotations with `google.api.http`.
+- Required fields with `google.api.field_behavior`.
+- List requests with `page_size`, `page_token`, `filter`, and `order_by`.
+- Pagination with `go.einride.tech/aip/pagination`.
+- Partial updates with `google.protobuf.FieldMask` and `fieldmask.Update`.
+- Streaming RPC definitions for one-way and bidirectional streams.
+
+The in-memory data layer intentionally stays simple. It demonstrates flow across
+layers, but does not implement a full query engine. Real repositories can apply
+parsed filters and ordering in SQL, Ent, or another storage layer.
+
+## Development Commands
+
+Install generators:
+
+```bash
+make init
+```
+
+Regenerate API bindings and OpenAPI:
+
+```bash
+make api
+```
+
+Regenerate config protobufs:
+
+```bash
+make config
+```
+
+Run all generation steps, Wire, and module cleanup:
+
+```bash
+make all
+```
+
+Build:
+
+```bash
+make build
+```
+
+Test:
+
+```bash
+go test ./...
+```
+
+## Run Locally
+
+```bash
+go run ./cmd/server -conf ./configs
+```
+
+Default local ports are configured in `configs/config.yaml`:
+
+- HTTP: `0.0.0.0:8000`
+- gRPC: `0.0.0.0:9000`
+
+## Docker
+
+```bash
+docker build -t <your-image-name> .
+docker run --rm -p 8000:8000 -p 9000:9000 \
+  -v </path/to/your/configs>:/data/conf \
+  <your-image-name>
+```

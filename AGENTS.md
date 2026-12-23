@@ -68,19 +68,23 @@ third party) and are composed in Wire.
 | data    | PO (optional), storage clients           | DO                 | DTO, biz/facade/service       |
 | facade  | outbound clients, upstream payloads      | DO                 | DTO, biz/data/service         |
 
-- `service` imports `api/...`, `biz`, `domain`. Never `data`, `facade`.
-- `biz` imports `domain` only. Never `service`, `data`, `facade`.
-- `domain` imports `api/...` for error reasons plus AIP value types. Bottom of
-  the graph.
-- `data` imports `domain` (plus `conf` once a real client needs endpoints). Never
-  `biz`, never DTOs.
-- `facade` imports `domain`, `conf`. Never `biz`, `data`.
-- `server` imports `api/...`, `service`, `conf`. Its task adapter (and any later
-  background adapter files) may also import `biz` and `domain`; HTTP/gRPC server
-  files call `service`, not `biz` directly. Never `data` or `facade`.
-- `pkg/transport/worker` is a lifecycle utility: stdlib and Kratos `transport`
-  only. Never imports project packages.
-- `cmd` is the only place that wires layers, via Wire.
+- `service` imports `api/...` (DTO), `biz` and `domain` (DO). Never `data`,
+  `facade`.
+- `biz` imports `domain` only. Never `api/...`, `service`, `data`, `facade`.
+- `domain` imports `api/...` only for error reason enums, plus AIP value types
+  (`go.einride.tech/aip/filtering`, `ordering`). Never `biz`, `data`, `facade`,
+  `service`, `server`. The repo/relay interfaces declared here are the inversion
+  seam. Bottom of the graph.
+- `data` imports `domain` to implement the repo interfaces (plus `conf` once a
+  client needs endpoints). Never `biz`, `facade`, `service`, never DTOs.
+- `facade` imports `domain` to implement the relay interfaces (plus `conf`).
+  Never `biz`, `data`, `service`, never DTOs.
+- `server` imports `api/...`, `service`, `conf`. Its background adapter may also
+  import `biz` and `domain`; HTTP/gRPC server files call `service`, not `biz`
+  directly. Never `data`, `facade`.
+- `pkg/transport/worker` imports stdlib and Kratos `transport` only. Never
+  project packages.
+- `cmd` is the only place that wires all layers via Wire.
 
 A wrong-way import is a layering bug: fix the design, not the import.
 
@@ -88,7 +92,9 @@ A wrong-way import is a layering bug: fix the design, not the import.
 
 So `biz` can split into sub-packages (`biz/todo`, `biz/user`) without them
 importing each other; shared DOs and outbound interfaces live in `domain`. No
-usecase logic, no storage code, no wire format there.
+usecase logic, no storage code, no wire format there. `domain` takes the
+bottom-of-the-graph role that `biz` holds in the official layout; `biz` keeps
+usecases only.
 
 ### Layer responsibilities
 
