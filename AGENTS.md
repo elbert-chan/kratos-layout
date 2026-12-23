@@ -24,18 +24,20 @@ buf.yaml / buf.lock       Proto workspace config; deps pinned by buf.lock.
 ## Layering & dependency rules
 
 `domain` owns the DO, `data` may keep a PO when the storage shape diverges, and
-`service` converts at its boundary.
+`service` converts at its boundary. In the diagram, `(X)` marks a model shape,
+`[X]` marks a layer, and `[biz/domain]` is the business side: `domain` declares
+the DO/Repo/Relay vocabulary, `biz` orchestrates usecases through it.
 
 ```
-   client ──► DTO ──► service ──► DO ──► biz ──► DO ──► data ──► PO ──► store
-                                  ▲                     ▲
-                                  │ declares            │ implements
-                                  └────── repo IF ──────┘
+   client ──► (DTO) ──► [service] ──► (DO) ──► [biz/domain] ──► (DO) ──► [data] ──► (PO) ──► store
+                                                       ▲                    ▲
+                                               declares│                    │ implements
+                                                       └───── Repo IF ──────┘
 
-   client ──► DTO ──► service ──► DO ──► biz ──► DO ──► facade ──► third party
-                                  ▲                     ▲
-                                  │ declares            │ implements
-                                  └───── relay IF ──────┘
+   client ──► (DTO) ──► [service] ──► (DO) ──► [biz/domain] ──► (DO) ──► [facade] ──► third party
+                                                       ▲                    ▲
+                                               declares│                    │ implements
+                                                       └───── Relay IF ─────┘
 
    DTO  Data Transfer Object — proto request / response.
    DO   Domain Object        — pure domain model, no proto, no storage tags.
