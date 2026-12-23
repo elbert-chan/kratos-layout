@@ -1,19 +1,16 @@
 # Kratos Project Template
 
-## Kratos core
+A Kratos v2 service template providing HTTP and gRPC transports, protobuf-first
+APIs, Wire dependency injection, OpenAPI generation, and a small `Greeter`
+example.
 
-![image](./kratos-core.png)
+## Documentation
 
-## 文档
+- Layering contract: [AGENTS.md](AGENTS.md)
+- Application roles and composition: [docs/application-types.md](docs/application-types.md)
+- Background worker lifecycle: [pkg/transport/worker](pkg/transport/worker/README.md)
 
-- [应用类型与组合](docs/application-types.md)
-- 分层与依赖约定：[AGENTS.md](AGENTS.md)
-- 分层约定：[domain](internal/domain/README.md) / [facade](internal/facade/README.md) / [data](internal/data/README.md) / [biz](internal/biz/README.md) / [service](internal/service/README.md) / [server](internal/server/README.md)
-- 后台生命周期工具：[pkg/transport/worker](pkg/transport/worker/README.md)；`internal/server/task.go` 提供 task 角色入口，默认未启用
-
-## 分层模型（DTO / DO / PO）
-
-三种模型沿分层边界流转（`(X)` 表示模型，`[X]` 表示层/组件；图只画请求方向，响应沿原路反向转换）：
+## Layering Model
 
 ```text
 client ──► (DTO) ──► [service] ──► (DO) ──► [biz/domain] ──► (DO) ──► [data] ──► (PO) ──► storage
@@ -27,57 +24,26 @@ client ──► (DTO) ──► [service] ──► (DO) ──► [biz/domain]
                                                     └───── Relay IF ─────┘
 ```
 
-- **DTO（Data Transfer Object）**：协议请求/响应模型，即 `.proto` 的 request/response 及由此生成的 HTTP/gRPC 消息；对外 HTTP/gRPC 的 request body 与 response body 都是 DTO。DTO 属于 `api/...`，只在 `service` 边界转换。
-- **DO（Domain Object）**：纯业务模型，不带 proto 定义、序列化 tag 或存储 tag。
-- **PO（Persistent Object）**：存储形态模型，仅当存储结构与 DO 不一致时存在，留在 `internal/data` 内部。
+See [AGENTS.md](AGENTS.md) for layer responsibilities, DTO / DO / PO definitions,
+and dependency rules.
 
-> `[biz/domain]`：v2.1 中 DO、Repo/Relay 接口与 typed error 默认在 `biz` 声明并使用；按领域拆分子包后共享内容下沉到 `domain`，由 `biz` 依赖使用。各层职责与 import 规则见上方「文档」中的分层约定链接。
+## Quick Start
 
-## Install Kratos
-```
-go install github.com/go-kratos/kratos/cmd/kratos/v2@latest
-```
-## Create a service
-```
-# Create a template project
+```bash
 kratos new myapp --repo-url="https://github.com/elbert-chan/kratos-layout.git"
-
-cd server
-# Add a proto template
-kratos proto add api/server/server.proto
-# Generate the proto code
-kratos proto client api/server/server.proto
-# Generate the source code of service by proto file
-kratos proto server api/server/server.proto -t internal/service
-
-go generate ./...
-go build -o ./bin/ ./...
-./bin/server -conf ./configs
-```
-## Generate other auxiliary files by Makefile
-```
-# Download and update dependencies
+cd myapp
 make init
-# Generate API files (include: pb.go, http, grpc, validate, swagger) by proto file
-make api
-# Generate all files
 make all
-```
-## Automated Initialization (wire)
-```
-# install wire
-go get github.com/google/wire/cmd/wire
-
-# generate wire
-cd cmd/server
-wire
+make build
+go test ./...
+./bin/server -conf ./configs
 ```
 
 ## Docker
-```bash
-# build
-docker build -t <your-docker-image-name> .
 
-# run
-docker run --rm -p 8000:8000 -p 9000:9000 -v </path/to/your/configs>:/data/conf <your-docker-image-name>
+```bash
+docker build -t <your-image-name> .
+docker run --rm -p 8000:8000 -p 9000:9000 \
+  -v </path/to/your/configs>:/data/conf \
+  <your-image-name>
 ```
