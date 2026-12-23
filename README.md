@@ -14,10 +14,9 @@ example.
 
 ![Architecture](docs/architecture.png)
 
-Solid arrows are calls; dashed arrows are interface implementations. Before the
-domain split the DO / Repo / Relay interfaces live in `biz`; after the split they
-move to `domain`, and `data` / `facade` implement them. See [AGENTS.md](AGENTS.md)
-for the layering contract.
+Solid arrows are calls; dashed arrows are interface implementations: `biz`
+depends only on interfaces declared in `domain`, and `data` / `facade` implement
+them. See [AGENTS.md](AGENTS.md) for the layering contract.
 
 ## Quick Start
 
