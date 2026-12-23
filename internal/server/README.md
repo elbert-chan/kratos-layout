@@ -12,7 +12,7 @@ HTTP/gRPC server 及可选后台角色适配器的 provider，均在 `server` �
 - 其他后台角色以后直接在 `internal/server` 新增适配器文件，用
   `pkg/transport/worker` 的 `worker.New` 接入。适配器只调用 `biz` usecase，
   不写业务规则，不直接访问存储，不启动裸 goroutine。
-- 只做装配：没有协议转换，也没有业务逻辑。
+- 只做装配：没有 DTO ↔ DO 转换，也没有业务逻辑；不接触 PO 和存储。
 
 ## 依赖规则
 
