@@ -10,22 +10,14 @@ example.
 - Application roles and composition: [docs/application-types.md](docs/application-types.md)
 - Background worker lifecycle: [pkg/transport/worker](pkg/transport/worker/README.md)
 
-## Layering Model
+## Architecture
 
-```text
-client ──► (DTO) ──► [service] ──► (DO) ──► [biz/domain] ──► (DO) ──► [data] ──► (PO) ──► storage
-                                                    ▲                    ▲
-                                            declares│                    │ implements
-                                                    └───── Repo IF ──────┘
+![Architecture](docs/architecture.png)
 
-client ──► (DTO) ──► [service] ──► (DO) ──► [biz/domain] ──► (DO) ──► [facade] ──► third party
-                                                    ▲                    ▲
-                                            declares│                    │ implements
-                                                    └───── Relay IF ─────┘
-```
-
-See [AGENTS.md](AGENTS.md) for layer responsibilities, DTO / DO / PO definitions,
-and dependency rules.
+Solid arrows are calls; dashed arrows are interface implementations. Before the
+domain split the DO / Repo / Relay interfaces live in `biz`; after the split they
+move to `domain`, and `data` / `facade` implement them. See [AGENTS.md](AGENTS.md)
+for the layering contract.
 
 ## Quick Start
 
